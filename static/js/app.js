@@ -228,18 +228,21 @@ function startDiscovery() {
   const segmento = document.getElementById('disc-segmento').value.trim();
   const cidade = document.getElementById('disc-cidade').value.trim();
   const max_results = document.getElementById('disc-max').value;
+  const source = document.getElementById('disc-source').value;
 
   if (!segmento || !cidade) {
     alert('Informe segmento e cidade.');
     return;
   }
 
+  const sourceLabel = source === 'maps' ? 'Google Maps' : source === 'both' ? 'DuckDuckGo + Google Maps' : 'DuckDuckGo';
+
   btnDiscover.disabled = true;
   btnDiscover.innerHTML = '<span class="spinner"></span> Buscando...';
 
   discProgressWrap.classList.remove('hidden');
   discProgressBar.style.width = '0%';
-  discProgressLabel.textContent = 'Buscando empresas no DuckDuckGo...';
+  discProgressLabel.textContent = `Buscando empresas no ${sourceLabel}...`;
   discProgressCount.textContent = '';
   discResults.classList.add('hidden');
   discTbody.innerHTML = '';
@@ -247,7 +250,7 @@ function startDiscovery() {
   fetch('/api/discover', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ segmento, cidade, max_results: Number(max_results) }),
+    body: JSON.stringify({ segmento, cidade, max_results: Number(max_results), source }),
   })
     .then(r => r.json())
     .then(data => {
@@ -506,18 +509,57 @@ function openModal(r) {
     </div>
   `).join('');
 
+  // PageSpeed scores panel
+  const psEl = document.getElementById('modal-pagespeed');
+  const ps = r.pagespeed_scores || {};
+  if (Object.keys(ps).length) {
+    const psLabels = {
+      performance: 'Performance',
+      seo: 'SEO (Google)',
+      accessibility: 'Acessibilidade',
+      best_practices: 'Boas Práticas',
+    };
+    const psColor = s => s >= 90 ? 'var(--green)' : s >= 50 ? 'var(--yellow)' : 'var(--red)';
+    psEl.innerHTML = `
+      <div class="ps-title">Scores Google Lighthouse · Mobile</div>
+      <div class="ps-grid">
+        ${Object.entries(psLabels).map(([key, label]) => {
+          const val = ps[key] ?? null;
+          if (val === null) return '';
+          return `<div class="ps-card">
+            <div class="ps-score" style="color:${psColor(val)}">${val}</div>
+            <div class="ps-label">${label}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+    psEl.classList.remove('hidden');
+  } else {
+    psEl.classList.add('hidden');
+  }
+
   // Problems
   const problemsEl = document.getElementById('modal-problems');
   const problems = r.problems || [];
   if (!problems.length) {
     problemsEl.innerHTML = '<div class="no-data" style="padding:24px 0">Nenhum problema encontrado.</div>';
   } else {
-    const sorted = [...problems].sort((a, b) => b.score - a.score);
+    const priorityOrder = { 'Alta': 0, 'Média': 1, 'Baixa': 2 };
+    const sorted = [...problems].sort((a, b) => {
+      const pa = priorityOrder[a.priority] ?? 3;
+      const pb = priorityOrder[b.priority] ?? 3;
+      return pa !== pb ? pa - pb : b.score - a.score;
+    });
+    const priorityClass = p => p === 'Alta' ? 'alta' : p === 'Média' ? 'media' : 'baixa';
     problemsEl.innerHTML = sorted.map(p => `
       <div class="problem-item">
         <div class="problem-score">+${p.score}</div>
         <div class="problem-body">
-          <div class="problem-check">${p.check}</div>
+          <div class="problem-check">
+            ${p.check}
+            ${p.priority ? `<span class="priority-badge priority-${priorityClass(p.priority)}">${p.priority}</span>` : ''}
+          </div>
+          ${p.impact ? `<div class="problem-impact">📊 ${p.impact}</div>` : ''}
           <div class="problem-desc">${p.description}</div>
           <div class="problem-suggestion">${p.suggestion}</div>
         </div>

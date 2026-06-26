@@ -146,7 +146,13 @@
                 <option value="Palmas">Palmas — Tocantins</option>
               </select>
             </div>
-            <div style="grid-column:1/-1; display:flex; align-items:center; gap:16px;">
+            <div style="grid-column:1/-1; display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+              <label class="scan-label" style="margin:0; white-space:nowrap;">Fonte de busca</label>
+              <select id="disc-source" class="filter-select">
+                <option value="duckduckgo">🔍 DuckDuckGo</option>
+                <option value="maps">🗺️ Google Maps</option>
+                <option value="both">🔍+🗺️ Ambos</option>
+              </select>
               <label class="scan-label" style="margin:0; white-space:nowrap;">Máximo de empresas</label>
               <select id="disc-max" class="filter-select">
                 <option value="10">10</option>
@@ -154,7 +160,7 @@
                 <option value="30">30</option>
                 <option value="50">50</option>
               </select>
-              <div class="scan-hint" style="margin:0;">Cada empresa ~10-15s para analisar.</div>
+              <div class="scan-hint" style="margin:0;">Google Maps abre browser visível. Cada empresa ~10-15s.</div>
             </div>
           </div>
           <button class="btn-scan" id="btn-discover" style="align-self:flex-end;">
@@ -315,6 +321,7 @@
         <img id="modal-screenshot" src="" alt="Screenshot do site" />
       </div>
       <div class="modal-info" id="modal-info"></div>
+      <div id="modal-pagespeed" class="pagespeed-panel hidden"></div>
       <h3 class="problems-title">Problemas Detectados</h3>
       <div class="problems-list" id="modal-problems"></div>
     </div>

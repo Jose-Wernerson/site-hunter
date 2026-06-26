@@ -11,6 +11,7 @@ from scanner.conversion.checker import check_conversion
 from scanner.scoring.calculator import calculate_score, classify
 from scanner.opportunity.scorer import calculate_opportunity
 from scanner.screenshot.capturer import take_screenshot
+from scanner.performance.checker import check_pagespeed
 
 
 HEADERS = {
@@ -114,12 +115,17 @@ def scan_domain(domain: str) -> dict:
     result["cms_version"] = tech_data["version"]
     problems.extend(tech_data["problems"])
 
+    # PageSpeed Insights — enriches problems with Core Web Vitals + Lighthouse audits
+    ps = check_pagespeed(base_url)
+    problems.extend(ps["problems"])
+
     score = calculate_score(problems)
     score = min(score, 100)
 
     result["score"] = score
     result["classification"] = classify(score)
     result["problems"] = problems
+    result["pagespeed_scores"] = ps["scores"]
     result["opportunity_score"] = calculate_opportunity(result)
     result["screenshot_path"] = take_screenshot(base_url, domain)
 

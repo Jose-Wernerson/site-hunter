@@ -29,7 +29,31 @@ HEADERS = {
 }
 
 
-def search_companies(segmento: str, cidade: str, max_results: int = 20) -> list:
+def search_companies(segmento: str, cidade: str, max_results: int = 20, source: str = "duckduckgo") -> list:
+    """
+    Searches for business domains.
+    source: "duckduckgo" | "maps" | "both"
+    """
+    if source == "maps":
+        from lead_discovery.maps_searcher import search_maps
+        return search_maps(segmento, cidade, max_results)
+
+    if source == "both":
+        from lead_discovery.maps_searcher import search_maps
+        ddg = _search_duckduckgo(segmento, cidade, max_results)
+        maps = search_maps(segmento, cidade, max_results)
+        seen = set(ddg)
+        combined = list(ddg)
+        for d in maps:
+            if d not in seen:
+                seen.add(d)
+                combined.append(d)
+        return combined[:max_results]
+
+    return _search_duckduckgo(segmento, cidade, max_results)
+
+
+def _search_duckduckgo(segmento: str, cidade: str, max_results: int = 20) -> list:
     """
     Searches DuckDuckGo for "{segmento} {cidade}", extracts business domains.
     Returns list of clean domain strings.

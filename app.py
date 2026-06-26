@@ -25,7 +25,13 @@ def api_scan():
     data = request.get_json(force=True)
     domains_raw = data.get("domains", "")
 
-    domains = [d.strip() for d in domains_raw.replace(",", "\n").splitlines() if d.strip()]
+    _raw = [d.strip().lower() for d in domains_raw.replace(",", "\n").splitlines() if d.strip()]
+    seen_input: set = set()
+    domains = []
+    for d in _raw:
+        if d not in seen_input:
+            seen_input.add(d)
+            domains.append(d)
     if not domains:
         return jsonify({"error": "Nenhum domínio informado."}), 400
 
@@ -156,6 +162,9 @@ def api_discover():
     segmento = data.get("segmento", "").strip()
     cidade = data.get("cidade", "").strip()
     max_results = min(int(data.get("max_results", 20)), 50)
+    source = data.get("source", "duckduckgo")
+    if source not in ("duckduckgo", "maps", "both"):
+        source = "duckduckgo"
 
     if not segmento or not cidade:
         return jsonify({"error": "Segmento e cidade são obrigatórios."}), 400
@@ -173,19 +182,23 @@ def api_discover():
         }
 
     thread = threading.Thread(
-        target=_run_discovery, args=(job_id, segmento, cidade, max_results), daemon=True
+        target=_run_discovery, args=(job_id, segmento, cidade, max_results, source), daemon=True
     )
     thread.start()
 
     return jsonify({"job_id": job_id})
 
 
-def _run_discovery(job_id: str, segmento: str, cidade: str, max_results: int):
-    # Phase 1: find domains
+def _run_discovery(job_id: str, segmento: str, cidade: str, max_results: int, source: str = "duckduckgo"):
+    source_labels = {
+        "duckduckgo": "DuckDuckGo",
+        "maps": "Google Maps",
+        "both": "DuckDuckGo + Google Maps",
+    }
     with _jobs_lock:
-        _jobs[job_id]["phase"] = "Buscando empresas no DuckDuckGo..."
+        _jobs[job_id]["phase"] = f"Buscando empresas no {source_labels.get(source, source)}..."
 
-    domains = search_companies(segmento, cidade, max_results)
+    domains = search_companies(segmento, cidade, max_results, source=source)
 
     with _jobs_lock:
         _jobs[job_id]["domains_found"] = domains

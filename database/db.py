@@ -38,11 +38,22 @@ def init_db():
             conn.execute(f"ALTER TABLE scans ADD COLUMN {col} {typedef}")
         except Exception:
             pass  # column already exists
+
+    # Deduplicate existing rows before creating unique index (keep latest per domain)
+    conn.execute("""
+        DELETE FROM scans WHERE id NOT IN (
+            SELECT MAX(id) FROM scans GROUP BY domain
+        )
+    """)
+    # Enforce one record per domain going forward
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_scans_domain ON scans(domain)")
+
     conn.commit()
     conn.close()
 
 
 def save_scan(data: dict) -> int:
+    """Upsert scan by domain — updates existing record if domain already scanned."""
     conn = get_connection()
     cursor = conn.execute("""
         INSERT INTO scans
@@ -50,6 +61,20 @@ def save_scan(data: dict) -> int:
              emails, phones, social_links, cms_detected, cms_version,
              problems, analyzed_at, screenshot_path, opportunity_score)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(domain) DO UPDATE SET
+            score           = excluded.score,
+            classification  = excluded.classification,
+            title           = excluded.title,
+            description     = excluded.description,
+            emails          = excluded.emails,
+            phones          = excluded.phones,
+            social_links    = excluded.social_links,
+            cms_detected    = excluded.cms_detected,
+            cms_version     = excluded.cms_version,
+            problems        = excluded.problems,
+            analyzed_at     = excluded.analyzed_at,
+            screenshot_path = excluded.screenshot_path,
+            opportunity_score = excluded.opportunity_score
     """, (
         data["domain"],
         data["score"],
@@ -67,7 +92,9 @@ def save_scan(data: dict) -> int:
         data.get("opportunity_score"),
     ))
     conn.commit()
-    scan_id = cursor.lastrowid
+    scan_id = cursor.lastrowid or conn.execute(
+        "SELECT id FROM scans WHERE domain = ?", (data["domain"],)
+    ).fetchone()[0]
     conn.close()
     return scan_id
 
