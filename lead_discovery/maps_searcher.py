@@ -1,6 +1,6 @@
 """
 Google Maps scraper using Playwright (no API key required).
-Opens a visible browser to avoid bot detection.
+Runs headless Chromium (server-safe, no display needed).
 """
 import re
 from urllib.parse import quote, urlparse
@@ -19,10 +19,11 @@ WEBSITE_SELECTORS = [
 ]
 
 
-def search_maps(segmento: str, cidade: str, max_results: int = 20) -> list:
+def search_maps(segmento: str, cidade: str, max_results: int = 20, pais: str = "br") -> list:
     """
     Searches Google Maps for '{segmento} {cidade}', returns business domain list.
-    Opens a visible Chromium browser — no Google API key needed.
+    Runs headless Chromium — no Google API key needed.
+    pais: "br" | "us" | "pt" (affects locale/language of browser context)
     """
     query = f"{segmento} {cidade}"
     domains = []
@@ -30,15 +31,16 @@ def search_maps(segmento: str, cidade: str, max_results: int = 20) -> list:
 
     with sync_playwright() as p:
         browser = p.chromium.launch(
-            headless=False,
+            headless=True,
             args=[
                 "--no-sandbox",
                 "--disable-blink-features=AutomationControlled",
                 "--lang=pt-BR",
             ],
         )
+        locale_map = {"br": "pt-BR", "us": "en-US", "pt": "pt-PT"}
         ctx = browser.new_context(
-            locale="pt-BR",
+            locale=locale_map.get(pais, "pt-BR"),
             viewport={"width": 1280, "height": 900},
             user_agent=(
                 "Mozilla/5.0 (X11; Linux x86_64) "

@@ -5,43 +5,63 @@ from bs4 import BeautifulSoup
 
 # Domains to skip — directories, social networks, aggregators
 SKIP_DOMAINS = {
+    # Social / general
     "facebook.com", "instagram.com", "linkedin.com", "twitter.com", "x.com",
     "youtube.com", "tiktok.com", "pinterest.com", "whatsapp.com",
-    "mercadolivre.com.br", "olx.com.br", "shopee.com.br", "amazon.com.br",
-    "americanas.com.br", "magazineluiza.com.br", "submarino.com.br",
     "google.com", "google.com.br", "bing.com", "duckduckgo.com", "yahoo.com",
     "wikipedia.org", "reddit.com", "medium.com", "github.com",
-    "yelp.com", "tripadvisor.com.br", "tripadvisor.com",
+    "tripadvisor.com.br", "tripadvisor.com", "yelp.com", "uber.com",
+    # Brazil aggregators
+    "mercadolivre.com.br", "olx.com.br", "shopee.com.br", "amazon.com.br",
+    "americanas.com.br", "magazineluiza.com.br", "submarino.com.br",
     "guiamais.com.br", "telelistas.net", "apontador.com.br",
     "encontrei.com.br", "empresascnpj.com", "cnpj.biz", "cnpj.info",
-    "jusbrasil.com.br", "reclameaqui.com.br",
-    "ifood.com.br", "rappi.com.br", "uber.com",
+    "jusbrasil.com.br", "reclameaqui.com.br", "ifood.com.br", "rappi.com.br",
     "gov.br", "org.br",
+    # USA aggregators
+    "yellowpages.com", "whitepages.com", "angi.com", "angieslist.com",
+    "thumbtack.com", "bbb.org", "manta.com", "alignable.com",
+    "chamberofcommerce.com", "superpages.com", "businessfinder.net",
+    "amazon.com", "ebay.com", "etsy.com",
+    # Portugal aggregators
+    "sapo.pt", "pai.pt", "einforma.pt", "infoempresas.com.pt",
+    "racius.com", "codigopostal.pt",
 }
 
-HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/120.0.0.0 Safari/537.36"
-    ),
-    "Accept-Language": "pt-BR,pt;q=0.9",
+# DuckDuckGo region codes
+DDG_LOCALES = {
+    "br": "br-pt",
+    "us": "us-en",
+    "pt": "pt-pt",
+}
+
+UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/120.0.0.0 Safari/537.36"
+)
+
+ACCEPT_LANG = {
+    "br": "pt-BR,pt;q=0.9",
+    "us": "en-US,en;q=0.9",
+    "pt": "pt-PT,pt;q=0.9",
 }
 
 
-def search_companies(segmento: str, cidade: str, max_results: int = 20, source: str = "duckduckgo") -> list:
+def search_companies(segmento: str, cidade: str, max_results: int = 20, source: str = "duckduckgo", pais: str = "br") -> list:
     """
     Searches for business domains.
     source: "duckduckgo" | "maps" | "both"
+    pais:   "br" | "us" | "pt"
     """
     if source == "maps":
         from lead_discovery.maps_searcher import search_maps
-        return search_maps(segmento, cidade, max_results)
+        return search_maps(segmento, cidade, max_results, pais=pais)
 
     if source == "both":
         from lead_discovery.maps_searcher import search_maps
-        ddg = _search_duckduckgo(segmento, cidade, max_results)
-        maps = search_maps(segmento, cidade, max_results)
+        ddg = _search_duckduckgo(segmento, cidade, max_results, pais)
+        maps = search_maps(segmento, cidade, max_results, pais=pais)
         seen = set(ddg)
         combined = list(ddg)
         for d in maps:
@@ -50,15 +70,17 @@ def search_companies(segmento: str, cidade: str, max_results: int = 20, source: 
                 combined.append(d)
         return combined[:max_results]
 
-    return _search_duckduckgo(segmento, cidade, max_results)
+    return _search_duckduckgo(segmento, cidade, max_results, pais)
 
 
-def _search_duckduckgo(segmento: str, cidade: str, max_results: int = 20) -> list:
+def _search_duckduckgo(segmento: str, cidade: str, max_results: int = 20, pais: str = "br") -> list:
     """
     Searches DuckDuckGo for "{segmento} {cidade}", extracts business domains.
     Returns list of clean domain strings.
     """
     query = f"{segmento} {cidade}"
+    kl = DDG_LOCALES.get(pais, "br-pt")
+    headers = {"User-Agent": UA, "Accept-Language": ACCEPT_LANG.get(pais, "pt-BR,pt;q=0.9")}
     domains = []
     seen = set()
 
@@ -67,8 +89,8 @@ def _search_duckduckgo(segmento: str, cidade: str, max_results: int = 20) -> lis
         try:
             r = requests.post(
                 "https://html.duckduckgo.com/html/",
-                data={"q": query, "kl": "br-pt", "s": str(page_offset)},
-                headers=HEADERS,
+                data={"q": query, "kl": kl, "s": str(page_offset)},
+                headers=headers,
                 timeout=15,
             )
             soup = BeautifulSoup(r.text, "html.parser")

@@ -1,6 +1,7 @@
+import os
 import threading
 import uuid
-from flask import Flask, request, jsonify, render_template, send_file
+from flask import Flask, request, jsonify, render_template, send_file, send_from_directory
 from database.db import init_db, save_scan, get_all_scans, get_scan_by_id, get_stats
 from scanner.engine import scan_domain
 from scanner.reporting.generator import generate_report
@@ -9,6 +10,7 @@ from lead_discovery.searcher import search_companies
 import io
 
 app = Flask(__name__)
+init_db()
 
 # Track running batch jobs: job_id -> {status, total, done, results, errors}
 _jobs = {}
@@ -18,6 +20,12 @@ _jobs_lock = threading.Lock()
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/screenshots/<path:filename>")
+def screenshots(filename):
+    data_dir = os.environ.get("DATA_DIR", ".")
+    return send_from_directory(os.path.join(data_dir, "screenshots"), filename)
 
 
 @app.route("/api/scan", methods=["POST"])
@@ -163,8 +171,11 @@ def api_discover():
     cidade = data.get("cidade", "").strip()
     max_results = min(int(data.get("max_results", 20)), 50)
     source = data.get("source", "duckduckgo")
+    pais = data.get("pais", "br")
     if source not in ("duckduckgo", "maps", "both"):
         source = "duckduckgo"
+    if pais not in ("br", "us", "pt"):
+        pais = "br"
 
     if not segmento or not cidade:
         return jsonify({"error": "Segmento e cidade são obrigatórios."}), 400
@@ -182,14 +193,14 @@ def api_discover():
         }
 
     thread = threading.Thread(
-        target=_run_discovery, args=(job_id, segmento, cidade, max_results, source), daemon=True
+        target=_run_discovery, args=(job_id, segmento, cidade, max_results, source, pais), daemon=True
     )
     thread.start()
 
     return jsonify({"job_id": job_id})
 
 
-def _run_discovery(job_id: str, segmento: str, cidade: str, max_results: int, source: str = "duckduckgo"):
+def _run_discovery(job_id: str, segmento: str, cidade: str, max_results: int, source: str = "duckduckgo", pais: str = "br"):
     source_labels = {
         "duckduckgo": "DuckDuckGo",
         "maps": "Google Maps",
@@ -198,7 +209,7 @@ def _run_discovery(job_id: str, segmento: str, cidade: str, max_results: int, so
     with _jobs_lock:
         _jobs[job_id]["phase"] = f"Buscando empresas no {source_labels.get(source, source)}..."
 
-    domains = search_companies(segmento, cidade, max_results, source=source)
+    domains = search_companies(segmento, cidade, max_results, source=source, pais=pais)
 
     with _jobs_lock:
         _jobs[job_id]["domains_found"] = domains
@@ -235,5 +246,4 @@ def _run_discovery(job_id: str, segmento: str, cidade: str, max_results: int, so
 
 
 if __name__ == "__main__":
-    init_db()
-    app.run(debug=True, port=5000)
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=True)

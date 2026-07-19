@@ -213,6 +213,47 @@ function appendBatchRow(r) {
 
 /* ===== Lead Discovery ===== */
 
+const CITIES = {
+  br: [
+    'São Paulo', 'Rio de Janeiro', 'Brasília', 'Salvador', 'Fortaleza',
+    'Belo Horizonte', 'Manaus', 'Curitiba', 'Recife', 'Porto Alegre',
+    'Belém', 'Goiânia', 'Florianópolis', 'Maceió', 'Natal', 'Teresina',
+    'Campo Grande', 'João Pessoa', 'Aracaju', 'Cuiabá', 'Macapá',
+    'Porto Velho', 'Rio Branco', 'Boa Vista', 'Palmas', 'Vitória',
+    'São Luís',
+  ],
+  us: [
+    'New York', 'Los Angeles', 'Chicago', 'Houston', 'Phoenix',
+    'Philadelphia', 'San Antonio', 'San Diego', 'Dallas', 'San Jose',
+    'Austin', 'Jacksonville', 'Fort Worth', 'Columbus', 'Charlotte',
+    'Indianapolis', 'San Francisco', 'Seattle', 'Denver', 'Nashville',
+    'Las Vegas', 'Miami', 'Atlanta', 'Portland', 'Boston',
+    'Minneapolis', 'Tampa', 'Orlando', 'Sacramento', 'Pittsburgh',
+  ],
+  pt: [
+    'Lisboa', 'Porto', 'Braga', 'Coimbra', 'Aveiro', 'Faro',
+    'Setúbal', 'Guimarães', 'Viseu', 'Funchal', 'Ponta Delgada',
+    'Leiria', 'Évora', 'Viana do Castelo', 'Castelo Branco',
+    'Beja', 'Portalegre', 'Santarém', 'Bragança', 'Vila Real',
+  ],
+};
+
+const PLACEHOLDERS = {
+  br: 'ex: contabilidade, advocacia, clínica',
+  us: 'ex: accounting, dental, law firm',
+  pt: 'ex: contabilidade, advocacia, clínica',
+};
+
+function populateCidades(pais) {
+  const datalist = document.getElementById('disc-cidade-list');
+  datalist.innerHTML = CITIES[pais].map(c => `<option value="${c}">`).join('');
+  document.getElementById('disc-segmento').placeholder = PLACEHOLDERS[pais] || PLACEHOLDERS.br;
+  document.getElementById('disc-cidade').value = '';
+}
+
+document.getElementById('disc-pais').addEventListener('change', e => populateCidades(e.target.value));
+populateCidades('br'); // init
+
 const btnDiscover = document.getElementById('btn-discover');
 const discProgressWrap = document.getElementById('disc-progress-wrap');
 const discProgressLabel = document.getElementById('disc-progress-label');
@@ -229,6 +270,7 @@ function startDiscovery() {
   const cidade = document.getElementById('disc-cidade').value.trim();
   const max_results = document.getElementById('disc-max').value;
   const source = document.getElementById('disc-source').value;
+  const pais = document.getElementById('disc-pais').value;
 
   if (!segmento || !cidade) {
     alert('Informe segmento e cidade.');
@@ -250,7 +292,7 @@ function startDiscovery() {
   fetch('/api/discover', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ segmento, cidade, max_results: Number(max_results), source }),
+    body: JSON.stringify({ segmento, cidade, max_results: Number(max_results), source, pais }),
   })
     .then(r => r.json())
     .then(data => {

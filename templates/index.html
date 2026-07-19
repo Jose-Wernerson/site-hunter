@@ -110,41 +110,22 @@
         <div class="scan-box">
           <div class="scan-input-wrap" style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
             <div>
+              <label class="scan-label">País</label>
+              <select id="disc-pais" class="filter-select" style="width:100%;">
+                <option value="br">🇧🇷 Brasil</option>
+                <option value="us">🇺🇸 USA</option>
+                <option value="pt">🇵🇹 Portugal</option>
+              </select>
+            </div>
+            <div>
               <label class="scan-label">Segmento</label>
               <input type="text" id="disc-segmento" class="filter-input" style="width:100%;" placeholder="ex: contabilidade" />
             </div>
-            <div>
-              <label class="scan-label">Cidade (Capital)</label>
-              <select id="disc-cidade" class="filter-select" style="width:100%;">
-                <option value="">Selecione uma capital</option>
-                <option value="Rio Branco">Rio Branco — Acre</option>
-                <option value="Maceió">Maceió — Alagoas</option>
-                <option value="Macapá">Macapá — Amapá</option>
-                <option value="Manaus">Manaus — Amazonas</option>
-                <option value="Salvador">Salvador — Bahia</option>
-                <option value="Fortaleza">Fortaleza — Ceará</option>
-                <option value="Brasília">Brasília — Distrito Federal</option>
-                <option value="Vitória">Vitória — Espírito Santo</option>
-                <option value="Goiânia">Goiânia — Goiás</option>
-                <option value="São Luís">São Luís — Maranhão</option>
-                <option value="Cuiabá">Cuiabá — Mato Grosso</option>
-                <option value="Campo Grande">Campo Grande — Mato Grosso do Sul</option>
-                <option value="Belo Horizonte">Belo Horizonte — Minas Gerais</option>
-                <option value="Belém">Belém — Pará</option>
-                <option value="João Pessoa">João Pessoa — Paraíba</option>
-                <option value="Curitiba">Curitiba — Paraná</option>
-                <option value="Recife">Recife — Pernambuco</option>
-                <option value="Teresina">Teresina — Piauí</option>
-                <option value="Rio de Janeiro">Rio de Janeiro — Rio de Janeiro</option>
-                <option value="Natal">Natal — Rio Grande do Norte</option>
-                <option value="Porto Alegre">Porto Alegre — Rio Grande do Sul</option>
-                <option value="Porto Velho">Porto Velho — Rondônia</option>
-                <option value="Boa Vista">Boa Vista — Roraima</option>
-                <option value="Florianópolis">Florianópolis — Santa Catarina</option>
-                <option value="São Paulo">São Paulo — São Paulo</option>
-                <option value="Aracaju">Aracaju — Sergipe</option>
-                <option value="Palmas">Palmas — Tocantins</option>
-              </select>
+            <div style="grid-column:1/-1;">
+              <label class="scan-label">Cidade</label>
+              <input type="text" id="disc-cidade" class="filter-input" style="width:100%;"
+                     list="disc-cidade-list" placeholder="Digite ou selecione uma cidade" autocomplete="off" />
+              <datalist id="disc-cidade-list"></datalist>
             </div>
             <div style="grid-column:1/-1; display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
               <label class="scan-label" style="margin:0; white-space:nowrap;">Fonte de busca</label>

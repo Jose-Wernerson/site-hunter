@@ -1,11 +1,14 @@
+import os
 import sqlite3
 import json
 from datetime import datetime
 
-DB_PATH = "site_hunter.db"
+DATA_DIR = os.environ.get("DATA_DIR", ".")
+DB_PATH = os.path.join(DATA_DIR, "site_hunter.db")
 
 
 def get_connection():
+    os.makedirs(DATA_DIR, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn

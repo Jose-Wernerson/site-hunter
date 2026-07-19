@@ -1,15 +1,14 @@
 import os
 import re
 
-SCREENSHOTS_DIR = os.path.join(
-    os.path.dirname(__file__), "..", "..", "static", "screenshots"
-)
+DATA_DIR = os.environ.get("DATA_DIR", ".")
+SCREENSHOTS_DIR = os.path.join(DATA_DIR, "screenshots")
 
 
 def take_screenshot(url: str, domain: str, timeout_ms: int = 8000) -> str | None:
     """
     Takes a headless screenshot of the URL.
-    Returns web-accessible path (/static/screenshots/...) or None on failure.
+    Returns web-accessible path (/screenshots/...) or None on failure.
     Each call creates its own Playwright context — safe to call from threads.
     """
     try:
@@ -30,6 +29,6 @@ def take_screenshot(url: str, domain: str, timeout_ms: int = 8000) -> str | None
             page.wait_for_timeout(1500)
             page.screenshot(path=file_path, full_page=False)
             browser.close()
-        return f"/static/screenshots/{safe_name}.png"
+        return f"/screenshots/{safe_name}.png"
     except Exception:
         return None
