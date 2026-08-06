@@ -109,6 +109,7 @@ site-hunter/
 │   ├── conversion/
 │   ├── scoring/
 │   ├── opportunity/
+│   ├── performance/
 │   ├── screenshot/
 │   ├── reporting/            # Smart reports
 │   └── export/               # CSV/JSON export
@@ -172,8 +173,8 @@ Retorna: action plan priorizado por ROI
 ```bash
 # Matar processo na porta 5000
 lsof -ti:5000 | xargs kill -9
-# ou usar porta diferente
-python app.py --port 5001
+# ou usar porta diferente (lida via env var PORT)
+PORT=5001 python app.py
 ```
 
 ### Erro: "Playwright browser not found"
@@ -211,12 +212,24 @@ python -m playwright install chromium --with-deps
 
 ## Ambiente de Produção
 
-Para produção, usar gunicorn:
+Local, com gunicorn:
 
 ```bash
 pip install gunicorn
 gunicorn -w 4 -b 0.0.0.0:5000 app:app
 ```
+
+### Docker / Railway
+
+Projeto já tem `Dockerfile` + `railway.json` prontos:
+
+```bash
+docker build -t site-hunter .
+docker run -p 8080:8080 -v $(pwd)/data:/data site-hunter
+```
+
+- Porta padrão no container: `8080` (via `PORT` env var, `railway.json` faz deploy direto do Dockerfile)
+- Banco + screenshots persistem em `/data` (montar volume em produção, senão perde tudo no restart)
 
 ## Contato
 
