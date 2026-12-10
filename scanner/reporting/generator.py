@@ -33,24 +33,24 @@ def generate_report(scan_result: dict) -> dict:
 def _generate_summary(score: int, opp: int) -> str:
     """Generate human-readable summary."""
     if score <= 20:
-        severity = "excelente"
+        state = "Site em excelente estado."
     elif score <= 40:
-        severity = "boa"
+        state = "Site em bom estado, com poucos ajustes."
     elif score <= 60:
-        severity = "regular — algumas melhorias recomendadas"
+        state = "Site regular — algumas melhorias recomendadas."
     elif score <= 80:
-        severity = "ruim — muitos problemas"
+        state = "Site ruim — muitos problemas."
     else:
-        severity = "crítica — revisão urgente"
+        state = "Site crítico — revisão urgente."
 
     if opp >= 70:
-        potential = "Alto potencial de conversion. Bem posicionado digitalmente."
+        potential = "Alto potencial como cliente: empresa ativa e fácil de contatar."
     elif opp >= 40:
-        potential = "Potencial médio. Com algumas melhorias, melhor engajamento."
+        potential = "Potencial médio como cliente."
     else:
-        potential = "Baixo potencial. Precisa investimento em digital."
+        potential = "Baixo potencial como cliente no momento."
 
-    return f"Site em estado {severity}. {potential}"
+    return f"{state} {potential}"
 
 
 def _prioritize_problems(problems: list) -> list:

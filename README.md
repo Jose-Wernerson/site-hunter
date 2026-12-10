@@ -231,6 +231,22 @@ docker run -p 8080:8080 -v $(pwd)/data:/data site-hunter
 - Porta padrão no container: `8080` (via `PORT` env var, `railway.json` faz deploy direto do Dockerfile)
 - Banco + screenshots persistem em `/data` (montar volume em produção, senão perde tudo no restart)
 
+## Skill para agentes de IA (Claude Code, Codex, Cursor)
+
+O site-hunter também roda como **Agent Skill** (padrão SKILL.md), direto do agente,
+sem o servidor Flask:
+
+```bash
+./build_skill.sh            # gera dist/site-hunter.zip
+cd dist/site-hunter
+pip install -r scripts/requirements.txt
+python3 scripts/site_hunter.py report exemplo.com.br
+python3 scripts/site_hunter.py discover --segment "dentista" --city "Fortaleza" --max 10 --csv --out leads.csv
+```
+
+A descoberta usa o **OpenStreetMap** por padrão (grátis, sem chave). Detalhes em
+`skill/SKILL.md` e `skill/references/scoring.md`.
+
 ## Contato
 
 Issues/dúvidas: abrir issue no GitHub

@@ -78,8 +78,11 @@ def export_leads(scans: list) -> list:
         phones = scan.get("phones", [])
         emails = scan.get("emails", [])
 
-        # Must have at least one contact method
-        if not phones and not emails:
+        site_down = bool(scan.get("site_down"))
+
+        # Must have at least one contact method — except offline sites, which
+        # are top leads; their contact is on the Google Business Profile.
+        if not phones and not emails and not site_down:
             continue
 
         lead = {
@@ -93,6 +96,7 @@ def export_leads(scans: list) -> list:
             "screenshot": scan.get("screenshot_path"),
             "scan_id": scan.get("id"),
             "url": f"https://{scan['domain']}",
+            "observacao": _lead_note(scan),
         }
         leads.append(lead)
 
@@ -101,15 +105,25 @@ def export_leads(scans: list) -> list:
     return leads
 
 
+def _lead_note(scan: dict) -> str:
+    if scan.get("site_down"):
+        if scan["domain"].endswith((".negocio.site", ".business.site")):
+            return "Site do Google desativado em 2024: empresa sem site. Contato pelo Google Maps."
+        return "Site fora do ar. Contato pelo Google Maps ou redes sociais."
+    problems = sorted(scan.get("problems", []), key=lambda p: p.get("score", 0), reverse=True)
+    return "; ".join(p.get("check", "") for p in problems[:3])
+
+
 def _extract_whatsapp_link(phones: list) -> str:
-    """Generate WhatsApp link from phone."""
+    """wa.me link: digits only, with country code (wa.me/5585999452221)."""
     if not phones:
         return ""
-    # Format: +55 XX 9XXXX-XXXX
-    phone = phones[0].replace(" ", "").replace("-", "")
-    if not phone.startswith("+55"):
-        phone = f"+55{phone}"
-    return f"https://wa.me/{phone}"
+    digits = "".join(c for c in phones[0] if c.isdigit())
+    if not digits.startswith("55") or len(digits) not in (12, 13):
+        digits = "55" + digits
+    if len(digits) not in (12, 13):
+        return ""
+    return f"https://wa.me/{digits}"
 
 
 def _extract_whatsapp(phones: list) -> str:

@@ -1,3 +1,4 @@
+import re
 import requests
 from bs4 import BeautifulSoup
 
@@ -58,14 +59,20 @@ def check_seo(domain: str, soup: BeautifulSoup, base_url: str, session: requests
             "suggestion": "Crie um arquivo robots.txt na raiz do domínio.",
         })
 
-    # sitemap.xml — optional
-    sitemap_found = False
-    for path in ["/sitemap.xml", "/sitemap_index.xml"]:
-        if _check_file(session, base_url, path, "urlset|sitemapindex"):
-            sitemap_found = True
+    # sitemap — optional. Check sitemaps declared in robots.txt first,
+    # then the usual paths (WordPress, Yoast, next-sitemap, etc.)
+    sitemap_paths = _sitemaps_from_robots(session, base_url) + [
+        "/sitemap.xml", "/sitemap_index.xml", "/sitemap-index.xml", "/sitemap-0.xml",
+    ]
+    sitemap_results = []
+    for path in dict.fromkeys(sitemap_paths):
+        res = _check_file(session, base_url, path, r"<urlset|<sitemapindex")
+        sitemap_results.append(res)
+        if res:
             break
 
-    if not sitemap_found:
+    # Only penalize if every attempt confirmed it's missing (not blocked/timeout)
+    if sitemap_results and all(r is False for r in sitemap_results):
         problems.append({
             "check": "SEO - Sitemap",
             "score": 5,
@@ -76,13 +83,25 @@ def check_seo(domain: str, soup: BeautifulSoup, base_url: str, session: requests
     return problems
 
 
+def _sitemaps_from_robots(session: requests.Session, base_url: str) -> list:
+    """Sitemap URLs declared in robots.txt ('Sitemap: https://...')."""
+    try:
+        r = session.get(f"{base_url}/robots.txt", timeout=8, verify=False)
+        if r.status_code != 200:
+            return []
+        return re.findall(r"^\s*sitemap:\s*(\S+)", r.text, re.IGNORECASE | re.MULTILINE)[:5]
+    except Exception:
+        return []
+
+
 def _check_file(session: requests.Session, base_url: str, path: str, signature: str) -> bool | None:
     """
     Check if file exists and contains signature.
     Returns: True if found, False if confirmed missing, None if CDN blocks (don't penalize).
     """
     try:
-        r = session.get(f"{base_url}{path}", timeout=5)
+        url = path if path.startswith("http") else f"{base_url}{path}"
+        r = session.get(url, timeout=8, verify=False)
         # CDN challenge or block
         if r.status_code in (403, 429, 503):
             return None
@@ -90,7 +109,7 @@ def _check_file(session: requests.Session, base_url: str, path: str, signature: 
         if r.status_code != 200:
             return False
         # Check signature
-        if signature in r.text:
+        if re.search(signature, r.text, re.IGNORECASE):
             return True
         return False
     except Exception:

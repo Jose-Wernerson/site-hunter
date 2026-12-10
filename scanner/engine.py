@@ -23,7 +23,10 @@ HEADERS = {
 }
 
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
-PHONE_RE = re.compile(r"(?:\+55\s?)?(?:\(?\d{2}\)?\s?)(?:9\s?)?\d{4}[\s\-]?\d{4}")
+# Visible-text phones must be formatted (separator between the two halves),
+# so numeric IDs, timestamps and tracking codes in the HTML are ignored.
+PHONE_RE = re.compile(r"(?:\+?55[\s\-.]?)?\(?\d{2}\)?[\s\-.]?(?:9[\s\-.]?)?\d{4}[\s\-.]\d{4}")
+PHONE_LINK_RE = re.compile(r"(?:tel:|wa\.me/|api\.whatsapp\.com/send\?phone=|whatsapp\.com/send\?phone=)\+?([\d\s\-().]{8,20})", re.I)
 SOCIAL_RE = {
     "facebook": re.compile(r"facebook\.com/[^\s\"'<>]+"),
     "instagram": re.compile(r"instagram\.com/[^\s\"'<>]+"),
@@ -54,11 +57,27 @@ def scan_domain(domain: str) -> dict:
 
     # Determine working URL (prefer HTTPS)
     base_url, response = _resolve_url(domain, session)
+    down_problem = None
     if response is None:
-        return {**result, "score": 100, "classification": "Crítica",
-                "problems": [{"check": "Acesso", "score": 100,
-                               "description": "Site inacessível. Sem resposta HTTP.",
-                               "suggestion": "Verifique se o domínio existe e está no ar."}]}
+        down_problem = {"check": "Acesso - Site fora do ar", "score": 100,
+                        "description": "Site inacessível. Sem resposta HTTP.",
+                        "suggestion": "Verifique se o domínio existe e está no ar."}
+    elif (response.status_code in (404, 410) or response.status_code >= 500) \
+            and not _is_waf_challenge(response):
+        # 5xx from a Cloudflare/WAF challenge is protection, not a dead site
+        down_problem = {"check": "Acesso - Site fora do ar", "score": 100,
+                        "description": f"A página inicial responde HTTP {response.status_code}. "
+                                       "Visitantes e o Google não encontram o site.",
+                        "suggestion": "Republicar o site ou criar um novo."}
+    if down_problem and re.search(r"\.(negocio|business)\.site$", domain):
+        down_problem["description"] = ("Site gratuito do Google Meu Negócio (.negocio.site/.business.site), "
+                                       "desativado pelo Google em 2024. A empresa está sem site.")
+        down_problem["suggestion"] = "Criar um site próprio e atualizar o link no Perfil da Empresa no Google."
+    if down_problem:
+        down = {**result, "score": 100, "classification": "Crítica",
+                "site_down": True, "problems": [down_problem]}
+        down["opportunity_score"] = calculate_opportunity(down)
+        return down
 
     # Security: HTTPS check (uses already-resolved base_url — no extra request)
     https_problems = check_https(domain, base_url)
@@ -85,7 +104,7 @@ def scan_domain(domain: str) -> dict:
 
     # Extract contacts
     result["emails"] = list(set(EMAIL_RE.findall(html)))[:10]
-    result["phones"] = list(set(PHONE_RE.findall(html)))[:10]
+    result["phones"] = _extract_phones(html, soup)
     result["social_links"] = _extract_social(html)
 
     if waf_detected:
@@ -137,6 +156,10 @@ def _resolve_url(domain: str, session: requests.Session):
         url = f"{scheme}://{domain}"
         try:
             r = session.get(url, timeout=15, verify=False, allow_redirects=True)
+            # requests falls back to ISO-8859-1 when the header has no charset,
+            # which garbles accents (e.g. "CaÃ§ambas"). Trust the content instead.
+            if not r.encoding or r.encoding.lower() in ("iso-8859-1", "latin-1", "ascii"):
+                r.encoding = _detect_encoding(r.content)
             # Use the final URL after redirects
             final = r.url
             parsed = urlparse(final)
@@ -145,6 +168,24 @@ def _resolve_url(domain: str, session: requests.Session):
         except Exception:
             continue
     return None, None
+
+
+def _detect_encoding(content: bytes) -> str:
+    """<meta charset> first, then UTF-8 if it decodes cleanly, then Windows-1252.
+    Never guesses exotic encodings (mac_roman etc.) that garble accents."""
+    m = re.search(rb"""<meta[^>]+charset=["']?([A-Za-z0-9_\-]+)""", content[:8192], re.I)
+    if m:
+        enc = m.group(1).decode("ascii", "ignore")
+        try:
+            "".encode(enc)
+            return enc
+        except LookupError:
+            pass
+    try:
+        content.decode("utf-8")
+        return "utf-8"
+    except UnicodeDecodeError:
+        return "cp1252"
 
 
 def _is_waf_challenge(response: requests.Response) -> bool:
@@ -184,9 +225,42 @@ def _is_waf_challenge(response: requests.Response) -> bool:
 
 def _extract_social(html: str) -> list:
     found = []
+    seen = set()
     for platform, pattern in SOCIAL_RE.items():
-        matches = pattern.findall(html)
-        for m in matches[:2]:
+        count = 0
+        for m in pattern.findall(html):
             url = f"https://{m}" if not m.startswith("http") else m
+            key = url.lower().rstrip("/")
+            if key in seen:
+                continue
+            seen.add(key)
             found.append({"platform": platform, "url": url})
+            count += 1
+            if count >= 2:
+                break
     return found
+
+
+def _format_phone(digits: str) -> str | None:
+    """Normalize Brazilian numbers to '(DD) 9XXXX-XXXX'. Returns None if invalid."""
+    if digits.startswith("55") and len(digits) in (12, 13):
+        digits = digits[2:]
+    if len(digits) not in (10, 11) or digits[0] == "0":
+        return None
+    ddd, num = digits[:2], digits[2:]
+    if len(num) == 9 and num[0] != "9":
+        return None
+    return f"({ddd}) {num[:-4]}-{num[-4:]}"
+
+
+def _extract_phones(html: str, soup: BeautifulSoup) -> list:
+    """Phones from tel:/WhatsApp links first, then formatted numbers in visible text."""
+    candidates = [m for m in PHONE_LINK_RE.findall(html)]
+    candidates += PHONE_RE.findall(soup.get_text(" "))
+    phones, seen = [], set()
+    for raw in candidates:
+        formatted = _format_phone(re.sub(r"\D", "", raw))
+        if formatted and formatted not in seen:
+            seen.add(formatted)
+            phones.append(formatted)
+    return phones[:10]

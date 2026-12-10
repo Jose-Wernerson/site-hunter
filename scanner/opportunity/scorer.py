@@ -14,6 +14,11 @@ def calculate_opportunity(scan_result: dict) -> int:
     """
     score = 0
 
+    # Site offline (or dead Google free site): the clearest need there is.
+    # No contacts can be read from a dead page, so don't let that sink it.
+    if scan_result.get("site_down"):
+        return 70
+
     # Bad site = they need our services
     tech = scan_result.get("score", 0)
     if tech >= 61:

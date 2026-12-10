@@ -1,4 +1,5 @@
 import re
+import sys
 import time
 import requests
 from bs4 import BeautifulSoup
@@ -51,9 +52,13 @@ ACCEPT_LANG = {
 def search_companies(segmento: str, cidade: str, max_results: int = 20, source: str = "duckduckgo", pais: str = "br") -> list:
     """
     Searches for business domains.
-    source: "duckduckgo" | "maps" | "both"
+    source: "osm" | "duckduckgo" | "maps" | "both"
     pais:   "br" | "us" | "pt"
     """
+    if source == "osm":
+        from lead_discovery.osm_searcher import search_osm
+        return search_osm(segmento, cidade, max_results, pais=pais)
+
     if source == "maps":
         from lead_discovery.maps_searcher import search_maps
         return search_maps(segmento, cidade, max_results, pais=pais)
@@ -94,6 +99,12 @@ def _search_duckduckgo(segmento: str, cidade: str, max_results: int = 20, pais: 
                 timeout=15,
             )
             soup = BeautifulSoup(r.text, "html.parser")
+
+            # Anti-bot page (HTTP 202 / "anomaly"): stop, don't try to get around it
+            if r.status_code == 202 or "anomaly" in r.text.lower():
+                print("[site-hunter] DuckDuckGo bloqueou a busca automática (anti-robô). "
+                      "Use --source osm.", file=sys.stderr)
+                break
 
             for el in soup.select(".result__url"):
                 raw = el.get_text(strip=True)

@@ -203,7 +203,7 @@ def _is_drupal(html_low: str, headers: dict) -> bool:
 
 def _is_magento(html_low: str, soup: BeautifulSoup) -> bool:
     return _sig(html_low, [
-        "mage.cookies", "mage.config", "mage/", "mage.translate",
+        "mage.cookies", "mage.config", "/mage/", "\"mage/", "mage.translate",
         "/skin/frontend/", "/static/frontend/", "requirejs-config.js",
         "magento", "varien/",
     ])
@@ -227,7 +227,7 @@ def _magento_version(html_low: str) -> str | None:
     if _sig(html_low, ["/skin/frontend/", "varien/", "mage.cookies"]):
         return "1.x"
     # Magento 2 signals
-    if _sig(html_low, ["/static/frontend/", "requirejs-config.js", "mage/translate"]):
+    if _sig(html_low, ["/static/frontend/", "requirejs-config.js", "/mage/translate", "\"mage/translate"]):
         return "2.x"
     return None
 
