@@ -157,10 +157,18 @@ def _outdated_problem(cms_name: str, version: str, suggestion: str) -> dict:
     }
 
 
+WP_LOGIN_MARKERS = ('id="loginform"', 'name="log"', "user_login", "wp-submit")
+ADMIN_MARKERS = {
+    "WordPress": WP_LOGIN_MARKERS,
+    "Joomla": ("mod-login", 'name="username"', "com_login"),
+}
+
+
 def _check_exposed_path(session, base_url: str, path: str, cms_name: str, problems: list) -> None:
     try:
         r = session.get(f"{base_url}{path}", timeout=6, allow_redirects=True)
-        if r.status_code == 200 and "login" in r.text.lower():
+        markers = ADMIN_MARKERS.get(cms_name, ())
+        if r.status_code == 200 and any(m in r.text.lower() for m in markers):
             problems.append({
                 "check": f"Segurança - Painel {cms_name} exposto",
                 "score": 10,
@@ -178,7 +186,13 @@ def _is_wordpress(html: str, html_low: str, headers: dict, session, base_url: st
         return True
     try:
         r = session.get(f"{base_url}/wp-login.php", timeout=8, allow_redirects=False)
-        if r.status_code in (200, 302):
+        # SPAs (Next.js, Vercel rewrites) answer 200 for any path, so require
+        # the real WordPress login form, or a redirect that points to wp-*
+        body = r.text.lower() if r.status_code == 200 else ""
+        if r.status_code == 200 and any(m in body for m in WP_LOGIN_MARKERS):
+            return True
+        location = r.headers.get("location", "").lower()
+        if r.status_code in (301, 302) and ("wp-login" in location or "wp-admin" in location):
             return True
     except Exception:
         pass
