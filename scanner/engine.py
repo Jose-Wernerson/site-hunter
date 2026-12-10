@@ -63,7 +63,7 @@ def scan_domain(domain: str) -> dict:
                         "description": "Site inacessível. Sem resposta HTTP.",
                         "suggestion": "Verifique se o domínio existe e está no ar."}
     elif (response.status_code in (404, 410) or response.status_code >= 500) \
-            and not _is_waf_challenge(response):
+            and not _has_waf_signature(response):
         # 5xx from a Cloudflare/WAF challenge is protection, not a dead site
         down_problem = {"check": "Acesso - Site fora do ar", "score": 100,
                         "description": f"A página inicial responde HTTP {response.status_code}. "
@@ -186,6 +186,20 @@ def _detect_encoding(content: bytes) -> str:
         return "utf-8"
     except UnicodeDecodeError:
         return "cp1252"
+
+
+def _has_waf_signature(response: requests.Response) -> bool:
+    """Concrete evidence of a WAF/CDN challenge (header or challenge page).
+    Unlike _is_waf_challenge, a bare 403/503 status is not enough: an offline
+    or suspended site also answers 503."""
+    headers_lower = {k.lower() for k in response.headers}
+    if "cf-mitigated" in headers_lower:
+        return True
+    text_lower = response.text.lower()
+    signatures = ["just a moment", "checking your browser", "cloudflare ray id",
+                  "ddos protection by cloudflare", "security check to access",
+                  "attention required! | cloudflare"]
+    return len(response.text) < 15000 and any(sig in text_lower for sig in signatures)
 
 
 def _is_waf_challenge(response: requests.Response) -> bool:
