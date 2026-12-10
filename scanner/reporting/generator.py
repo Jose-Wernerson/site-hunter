@@ -22,7 +22,7 @@ def generate_report(scan_result: dict) -> dict:
         "domain": scan_result["domain"],
         "score": score,
         "opportunity": opp,
-        "summary": _generate_summary(score, opp),
+        "summary": _generate_summary(score, opp, scan_result.get("site_down", False)),
         "action_plan": priorities,
         "quick_wins": [p for p in priorities if p["effort"] == "low"],
         "total_problems": len(problems),
@@ -30,8 +30,11 @@ def generate_report(scan_result: dict) -> dict:
     }
 
 
-def _generate_summary(score: int, opp: int) -> str:
+def _generate_summary(score: int, opp: int, site_down: bool = False) -> str:
     """Generate human-readable summary."""
+    if site_down:
+        return ("Site fora do ar. Alto potencial como cliente: a empresa está sem site "
+                "funcionando — contato pelo Google Maps ou redes sociais.")
     if score <= 20:
         state = "Site em excelente estado."
     elif score <= 40:

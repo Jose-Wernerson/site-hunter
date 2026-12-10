@@ -46,6 +46,8 @@ def api_scan():
     if len(domains) == 1:
         # Single domain — respond synchronously
         result = scan_domain(domains[0])
+        if "error" in result:
+            return jsonify({"error": result["error"]}), 400
         scan_id = save_scan(result)
         result["id"] = scan_id
         return jsonify({"type": "single", "result": result})
@@ -65,6 +67,8 @@ def _run_batch(job_id: str, domains: list):
     for domain in domains:
         try:
             result = scan_domain(domain)
+            if "error" in result:
+                raise ValueError(result["error"])
             scan_id = save_scan(result)
             result["id"] = scan_id
             with _jobs_lock:
@@ -227,6 +231,8 @@ def _run_discovery(job_id: str, segmento: str, cidade: str, max_results: int, so
     for domain in domains:
         try:
             result = scan_domain(domain)
+            if "error" in result:
+                raise ValueError(result["error"])
             scan_id = save_scan(result)
             result["id"] = scan_id
             with _jobs_lock:

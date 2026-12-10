@@ -36,9 +36,21 @@ SOCIAL_RE = {
 }
 
 
+DOMAIN_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$")
+
+
+def clean_domain(raw: str) -> str:
+    """'  https://www.Girah.com.br/agenda?x=1 ]' -> 'girah.com.br'"""
+    d = raw.strip().strip("[]()<>{}\"'`,;").strip().lower()
+    d = re.sub(r"^[a-z]+://", "", d)
+    d = re.split(r"[/?#\s]", d, maxsplit=1)[0]
+    d = d.split("@")[-1].split(":")[0]
+    d = re.sub(r"^www\.", "", d)
+    return d.strip("[]()<>{}\"'`,;.").strip()
+
+
 def scan_domain(domain: str) -> dict:
-    domain = domain.strip().lower()
-    domain = re.sub(r"^https?://", "", domain).rstrip("/")
+    domain = clean_domain(domain)
 
     problems = []
     result = {
@@ -51,6 +63,9 @@ def scan_domain(domain: str) -> dict:
         "cms_detected": None,
         "cms_version": None,
     }
+
+    if not DOMAIN_RE.match(domain):
+        return {**result, "error": "Domínio inválido. Use o formato exemplo.com.br"}
 
     session = requests.Session()
     session.headers.update(HEADERS)
