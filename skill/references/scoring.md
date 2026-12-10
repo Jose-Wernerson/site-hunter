@@ -6,11 +6,11 @@ Each detected problem adds a penalty. The total gives the classification:
 
 | Score | Classification |
 |-------|----------------|
-| 0–20  | Excelente |
-| 21–40 | Boa |
-| 41–60 | Regular |
-| 61–80 | Ruim |
-| 81+   | Crítica |
+| 0–20  | Excellent |
+| 21–40 | Good |
+| 41–60 | Fair |
+| 61–80 | Poor |
+| 81+   | Critical |
 
 Checked areas:
 
@@ -23,7 +23,7 @@ Checked areas:
 - **Performance (optional):** Google PageSpeed Insights — Core Web Vitals and
   Lighthouse audits, when `PAGESPEED_API_KEY` is set
 
-A site that is offline (no response, HTTP 404/410/5xx) gets 100 (Crítica) and
+A site that is offline (no response, HTTP 404/410/5xx) gets 100 (Critical) and
 `site_down: true`. Dead Google free sites (`.negocio.site`, `.business.site`,
 shut down by Google in 2024) get a specific message.
 
@@ -42,7 +42,9 @@ shut down by Google in 2024) get a specific message.
 | Email found | +10 |
 
 Capped at 100. Offline sites get a fixed 70: the business clearly needs a site,
-and no contacts can be read from a dead page. The idea: a company with a weak site that is active and
+and no contacts can be read from a dead page.
+
+The idea: a company with a weak site that is active and
 reachable on social/WhatsApp is the easiest to convert.
 
 ## Lead export (`--csv`)

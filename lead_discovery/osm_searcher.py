@@ -153,8 +153,8 @@ def _overpass(query: str, session: requests.Session) -> dict:
             except (requests.RequestException, ValueError) as exc:
                 errors.append(f"{url.split('/')[2]}: {exc.__class__.__name__}")
                 break
-        print(f"[site-hunter] Overpass ocupado em {url.split('/')[2]}, tentando outro...", file=sys.stderr)
-    raise RuntimeError("Nenhum servidor Overpass respondeu: " + "; ".join(errors))
+        print(f"[site-hunter] Overpass busy at {url.split('/')[2]}, trying another...", file=sys.stderr)
+    raise RuntimeError("No Overpass server responded: " + "; ".join(errors))
 
 
 def search_osm(segmento: str, cidade: str, max_results: int = 20, pais: str = "br") -> list:

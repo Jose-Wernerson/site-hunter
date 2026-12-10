@@ -102,7 +102,7 @@ def _search_duckduckgo(segmento: str, cidade: str, max_results: int = 20, pais: 
 
             # Anti-bot page (HTTP 202 / "anomaly"): stop, don't try to get around it
             if r.status_code == 202 or "anomaly" in r.text.lower():
-                print("[site-hunter] DuckDuckGo bloqueou a busca automática (anti-robô). "
+                print("[site-hunter] DuckDuckGo blocked the automated search (anti-bot). "
                       "Use --source osm.", file=sys.stderr)
                 break
 

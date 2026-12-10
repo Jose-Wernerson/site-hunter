@@ -63,7 +63,7 @@ def scan_many(domains, screenshots=False, workers=4):
 def _compact(result: dict) -> dict:
     """Short view for agents: drop long fields unless --full."""
     if "error" in result:
-        return result
+        return {"domain": result.get("domain"), "error": result["error"]}
     return {
         "domain": result.get("domain"),
         "title": result.get("title"),
@@ -85,11 +85,15 @@ def _compact(result: dict) -> dict:
     }
 
 
-def _leads_csv(results) -> str:
+def _leads_csv(results, lang="en") -> str:
     from scanner.export.exporter import export_leads
+    from scanner.i18n import localize
     leads = export_leads([r for r in results if "error" not in r])
     if not leads:
         return ""
+    leads = localize(leads, lang)
+    if lang == "en":
+        leads = [{("note" if k == "observacao" else k): v for k, v in lead.items()} for lead in leads]
     # Drop columns that only make sense in the web app (always empty here)
     fields = [k for k in leads[0] if any(lead.get(k) not in (None, "") for lead in leads)]
     leads = [{k: lead.get(k) for k in fields} for lead in leads]
@@ -102,9 +106,11 @@ def _leads_csv(results) -> str:
 
 def _emit(payload, args):
     if args.csv:
-        text = _leads_csv(payload if isinstance(payload, list) else payload.get("results", []))
+        text = _leads_csv(payload if isinstance(payload, list) else payload.get("results", []),
+                          args.lang)
     else:
-        text = json.dumps(payload, ensure_ascii=False, indent=2, default=str)
+        from scanner.i18n import localize
+        text = json.dumps(localize(payload, args.lang), ensure_ascii=False, indent=2, default=str)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(text)
@@ -126,15 +132,15 @@ def cmd_discover(args):
         domains = search_companies(args.segment, args.city, args.max,
                                    source=args.source, pais=args.country)
     except Exception as exc:
-        print(f"[site-hunter] busca via {args.source} falhou: {exc}", file=sys.stderr)
+        print(f"[site-hunter] search via {args.source} failed: {exc}", file=sys.stderr)
         domains = []
     if not domains and args.source == "duckduckgo":
-        print("[site-hunter] nada no DuckDuckGo, tentando OpenStreetMap...", file=sys.stderr)
+        print("[site-hunter] nothing from DuckDuckGo, trying OpenStreetMap...", file=sys.stderr)
         try:
             domains = search_companies(args.segment, args.city, args.max,
                                        source="osm", pais=args.country)
         except Exception as exc:
-            print(f"[site-hunter] OpenStreetMap falhou: {exc}", file=sys.stderr)
+            print(f"[site-hunter] OpenStreetMap failed: {exc}", file=sys.stderr)
     print(f"[site-hunter] found {len(domains)} domains", file=sys.stderr)
     if not domains:
         return _emit({"query": f"{args.segment} {args.city}", "results": []}, args)
@@ -166,6 +172,8 @@ def main():
     common.add_argument("--full", action="store_true", help="include every problem and field")
     common.add_argument("--screenshots", action="store_true",
                         help="take homepage screenshots (needs Playwright + Chromium)")
+    common.add_argument("--lang", choices=["en", "pt"], default="en",
+                        help="language of problem descriptions and notes (default en)")
     common.add_argument("--workers", type=int, default=4, help="parallel scans (default 4)")
 
     sub = parser.add_subparsers(dest="command", required=True)

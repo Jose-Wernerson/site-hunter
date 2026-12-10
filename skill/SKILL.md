@@ -23,12 +23,12 @@ pip install -r scripts/requirements.txt
 python -m playwright install chromium
 ```
 
-Optional: set `PAGESPEED_API_KEY` (free Google key) to add Core Web Vitals
+Optional: set the `PAGESPEED_API_KEY` environment variable (free Google key) to add Core Web Vitals
 and Lighthouse audits. Without it those checks are skipped silently.
 
 ## Commands
 
-Run from this skill's folder. Output is JSON on stdout; progress goes to stderr.
+Run from this skill's folder (`cd ~/.claude/skills/site-hunter`, or use absolute paths to `scripts/site_hunter.py`). Output is JSON on stdout; progress goes to stderr.
 
 ```bash
 # One domain, with a prioritized action plan (quick wins first)
@@ -50,19 +50,19 @@ website registered on OSM, so coverage varies by city). Alternatives:
 (Google Maps, needs Playwright).
 
 Useful flags: `--full` (all problems and fields), `--country br|us|pt`,
-`--workers N`, `--screenshots`.
+`--workers N`, `--screenshots`, `--lang en|pt`.
 
 ## Reading the results
 
 - `technical_score`: sum of problem penalties. **Higher = worse site.**
-  0–20 Excelente · 21–40 Boa · 41–60 Regular · 61–80 Ruim · 81+ Crítica.
+  0–20 Excellent · 21–40 Good · 41–60 Fair · 61–80 Poor · 81+ Critical.
 - `opportunity_score` (0–100): **higher = better prospect** — a weak site
   plus reachable channels (Instagram, WhatsApp, form, phone, email).
 - `top_problems`: the five heaviest issues, each with a fix suggestion.
 - `report.quick_wins`: low-effort fixes, good hooks for a sales pitch.
 
-Problem descriptions and suggestions are in Portuguese (the tool was built
-for the Brazilian market); translate them for the user when needed.
+Problem descriptions, suggestions and lead notes are in English by default.
+Pass `--lang pt` for the original Portuguese text.
 See `references/scoring.md` for the full criteria.
 
 ## How to present results
